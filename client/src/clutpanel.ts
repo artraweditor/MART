@@ -185,7 +185,10 @@ export function buildClutPanel(host: ControlHost): Control {
         importBtn.addEventListener("click", () =>
             showImport<LutEntry>({
                 title: "Import a LUT",
-                what: "a LUT (a Hald CLUT image, a CLF file or a CTL script)",
+                what:
+                    "a LUT (a Hald CLUT image, a CLF file or a CTL script; a name " +
+                    "like ctlscripts/Name puts it in a folder, which is where " +
+                    "a profile with file://U/ctlscripts/... looks)",
                 accept: ".ctl,.clf,.clfz,.png,.tif,.tiff,.jpg,.jpeg,.json",
                 // the name is asked without the extension, which the file keeps
                 proposedName: (f) => f.name.replace(/\.[^.]+$/, ""),

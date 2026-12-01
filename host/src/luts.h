@@ -39,7 +39,8 @@ public:
      * the folder>"); the name is that path */
     nlohmann::json list();
     /** store a LUT in the folder under this file name (it must have the
-     * extension of a format of ART's). Throws std::invalid_argument (bad name
+     * extension of a format of ART's; it can have a relative folder, like
+     * "ctlscripts/x.ctl", which is made). Throws std::invalid_argument (bad name
      * or empty file) and ProfileExists */
     nlohmann::json import(const std::string &fileName,
                           const std::string &bytes);
@@ -54,16 +55,20 @@ public:
 
     const std::string &dir() const { return dir_; }
     /** `file://R/<path in the folder>` for a file of the folder (what a profile
-     * that is saved holds), else "" */
+     * that is saved holds; `file://U/...` for one under `ctlscripts/`, as ART
+     * writes its own CTL scripts), else "" */
     std::string toUri(const std::string &path) const;
     /** the file that a `ClutFilename` of a profile means: an absolute path, a
-     * `file://` URI (no host, or R: relative to the folder, or H: the home
+     * `file://` URI (no host, or R, U or S: relative to the folder, or B: relative to `baseDir`, the
+     * folder of the profile file; or H: the home
      * folder), or a path relative to the folder. "" if it cannot be told */
-    std::string fromUri(const std::string &uriOrPath) const;
+    std::string fromUri(const std::string &uriOrPath,
+                            const std::string &baseDir = "") const;
     /** the text of a profile with a LUT of the folder (`file://R/...`, or a
      * relative path) made an absolute path, for ART: its own R means its own
      * LUT folder */
-    std::string resolveInProfile(const std::string &text) const;
+    std::string resolveInProfile(const std::string &text,
+                                 const std::string &baseDir = "") const;
 
     static constexpr size_t MAX_IMPORT =
         64u << 20;  // a Hald CLUT of level 16 is a 4096 x 4096 image

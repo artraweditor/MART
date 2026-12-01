@@ -171,11 +171,29 @@ nlohmann::json Luts::import(const std::string &fileName,
 {
     if (bytes.empty() || bytes.size() > MAX_IMPORT)
         throw std::invalid_argument("a LUT file is 1 byte to 64 MiB");
-    const std::string n = safeFileName(fileName);
-    if (extensionOf(n).empty())
+    // the name may hold a subfolder ("ctlscripts/x.ctl"): each part is made safe
+    std::string n;
+    {
+        size_t i = 0;
+        while (i <= fileName.size()) {
+            size_t j = fileName.find('/', i);
+            if (j == std::string::npos) j = fileName.size();
+            std::string part = fileName.substr(i, j - i);
+            i = j + 1;
+            if (part.empty()) continue;
+            if (part == "." || part == "..") continue;  // never leaves the folder
+            part = safeFileName(part);
+            if (part.empty())
+                throw std::invalid_argument("bad folder or file name");
+            n += (n.empty() ? "" : "/") + part;
+        }
+    }
+    if (n.empty() || !safeRelative(n) || extensionOf(n).empty())
         throw std::invalid_argument(
             "not a LUT: expected a .ctl, .clf, .png, .tif, .jpg or .json file");
-    makeDirs(dir_);
+    const auto lastSlash = n.rfind('/');
+    makeDirs(lastSlash == std::string::npos ? dir_
+                                            : dir_ + "/" + n.substr(0, lastSlash));
     struct stat st;
     if (stat(dir_.c_str(), &st) != 0 || !S_ISDIR(st.st_mode))
         throw std::invalid_argument("cannot make the folder for LUTs");
@@ -244,10 +262,14 @@ std::string Luts::toUri(const std::string &path) const
     const std::string prefix = dir_ + "/";
     if (dir_.empty() || path.compare(0, prefix.size(), prefix) != 0) return "";
     const std::string rel = path.substr(prefix.size());
-    return safeRelative(rel) ? "file://R/" + encode(rel) : "";
+    if (!safeRelative(rel)) return "";
+    // ART's U is its user folder, where its CTL scripts are in `ctlscripts`
+    return (rel.compare(0, 11, "ctlscripts/") == 0 ? "file://U/" : "file://R/") +
+           encode(rel);
 }
 
-std::string Luts::fromUri(const std::string &s) const
+std::string Luts::fromUri(const std::string &s,
+                          const std::string &baseDir) const
 {
     if (s.empty()) return "";
     if (s.compare(0, 7, "file://") != 0)
@@ -258,16 +280,27 @@ std::string Luts::fromUri(const std::string &s) const
     const std::string host = rest.substr(0, slash),
                       path = decode(rest.substr(slash));
     if (host.empty() || host == "localhost") return path;
-    if (host == "R") return safeRelative(path.substr(1)) ? dir_ + path : "";
+    // U: ART's user folder, which for MART is its folder of LUTs (so that
+    // `file://U/ctlscripts/X.ctl` of a profile is `ctlscripts/X.ctl` here)
+    // S: ART's own folder, where its CTL scripts are in `ctlscripts`: it is
+    // taken as the same as U (a script installed there is imported here)
+    if (host == "R" || host == "U" || host == "S") return safeRelative(path.substr(1)) ? dir_ + path : "";
     if (host == "H") {
         const char *home = std::getenv("HOME");
         return home && safeRelative(path.substr(1)) ? std::string(home) + path
                                                     : "";
     }
-    return "";  // S, U, B: ART's own folders, which MART does not know
+    // B: relative to the folder of the profile file that has it (ART's basedir:
+    // the folder of the image only for a sidecar)
+    if (host == "B")
+        return !baseDir.empty() && safeRelative(path.substr(1))
+                   ? baseDir + path
+                   : "";
+    return "";
 }
 
-std::string Luts::resolveInProfile(const std::string &text) const
+std::string Luts::resolveInProfile(const std::string &text,
+                                   const std::string &baseDir) const
 {
     std::string out;
     bool film = false;
@@ -285,9 +318,12 @@ std::string Luts::resolveInProfile(const std::string &text) const
             const std::string v = bare.substr(13);
             // ART's R is relative to its own folder of LUTs: here it is MART's
             if (v.compare(0, 9, "file://R/") == 0 ||
+                v.compare(0, 9, "file://U/") == 0 ||
+                v.compare(0, 9, "file://S/") == 0 ||
+                (!baseDir.empty() && v.compare(0, 9, "file://B/") == 0) ||
                 (!v.empty() && v[0] != '/' &&
                  v.compare(0, 7, "file://") != 0)) {
-                const std::string p = fromUri(v);
+                const std::string p = fromUri(v, baseDir);
                 if (!p.empty()) {
                     const std::string eol =
                         line.substr(bare.size());  // the line ending, as it was

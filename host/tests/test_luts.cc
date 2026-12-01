@@ -75,24 +75,29 @@ int main()
     // importing: the name is made safe, the folder is made, the extension must
     // be a LUT's
     auto a = l.import("../my film.PNG", "bytes");
-    CHECK(a["id"] == "d0:_my film.PNG" && a["name"] == "_my film.PNG" &&
+    CHECK(a["id"] == "d0:my film.PNG" && a["name"] == "my film.PNG" &&
           a["source"] == "mine");
-    CHECK(read(dir + "/_my film.PNG") == "bytes");
-    CHECK(l.path("d0:_my film.PNG") == dir + "/_my film.PNG");
+    CHECK(read(dir + "/my film.PNG") == "bytes");
+    CHECK(l.path("d0:my film.PNG") == dir + "/my film.PNG");
     l.import("grade.ctl", "// script");
     l.import("a.cube.clf", "<clf/>");
     auto list = l.list();
-    CHECK(list.size() == 3 && list[0]["name"] == "_my film.PNG" &&
-          list[1]["name"] == "a.cube.clf" && list[2]["name"] == "grade.ctl");
+    CHECK(list.size() == 3 && list[0]["name"] == "a.cube.clf" &&
+          list[1]["name"] == "grade.ctl" && list[2]["name"] == "my film.PNG");
     l.import("Zed.ctl", "z");
     l.import("alpha.ctl", "a");
     list = l.list();
     CHECK(list[list.size() - 1]["name"] == "Zed.ctl" &&
-          list[list.size() - 2]["name"] == "grade.ctl");  // ignoring case
+          list[list.size() - 2]["name"] == "my film.PNG");  // ignoring case
     l.remove("d0:Zed.ctl");
     l.remove("d0:alpha.ctl");
     CHECK(throws<ProfileExists>([&] { l.import("grade.ctl", "other"); }));
     CHECK(read(dir + "/grade.ctl") == "// script");
+    auto sub = l.import("ctlscripts/../x/My Script.ctl", "s");
+    CHECK(sub["id"] == "d0:ctlscripts/x/My Script.ctl");
+    CHECK(l.path("d0:ctlscripts/x/My Script.ctl") != "");
+    CHECK(throws<std::invalid_argument>([&] { l.import("a/.ctl", "x"); }));
+    CHECK(throws<std::invalid_argument>([&] { l.import("/", "x"); }));
     CHECK(throws<std::invalid_argument>([&] { l.import("evil.sh", "x"); }));
     CHECK(throws<std::invalid_argument>([&] { l.import("noext", "x"); }));
     CHECK(throws<std::invalid_argument>([&] { l.import("a.ctl", ""); }));
@@ -139,7 +144,7 @@ int main()
 
     // the URI of a LUT of the folder: the host R, the rest relative to the
     // folder (as ART writes its own)
-    CHECK(l.toUri(dir + "/_my film.PNG") == "file://R/_my%20film.PNG");
+    CHECK(l.toUri(dir + "/my film.PNG") == "file://R/my%20film.PNG");
     mkdir((dir + "/sub").c_str(), 0755);
     std::ofstream(dir + "/sub/b (1).ctl") << "x";
     CHECK(l.toUri(dir + "/sub/b (1).ctl") == "file://R/sub/b%20(1).ctl");
@@ -148,7 +153,7 @@ int main()
           l.toUri(dir + "x/y.ctl").empty() &&
           l.toUri(dir + "/../y.ctl").empty());
     // and back
-    CHECK(l.fromUri("file://R/_my%20film.PNG") == dir + "/_my film.PNG");
+    CHECK(l.fromUri("file://R/my%20film.PNG") == dir + "/my film.PNG");
     CHECK(l.fromUri("file://R/sub/b%20(1).ctl") == dir + "/sub/b (1).ctl");
     CHECK(l.fromUri(l.toUri(dir + "/caf\xc3\xa9.ctl")) ==
           dir + "/caf\xc3\xa9.ctl");
@@ -159,8 +164,19 @@ int main()
           dir + "/sub/rel.cube");  // a relative path: in the folder
     CHECK(l.fromUri("file://R/../etc/passwd")
               .empty());  // never out of the folder
-    CHECK(l.fromUri("file://S/luts/x.ctl").empty() &&
-          l.fromUri("file://U/x").empty());  // ART's own folders: unknown
+    CHECK(l.fromUri("file://B/x").empty());  // no profile folder: unknown
+    CHECK(l.fromUri("file://S/ctlscripts/a.ctl") == dir + "/ctlscripts/a.ctl");
+    CHECK(l.fromUri("file://B/my%20x.cube", "/prof") == "/prof/my x.cube");
+    CHECK(l.fromUri("file://B/../x", "/prof").empty());
+    CHECK(l.resolveInProfile("[Film Simulation]\nClutFilename=file://B/x.clf\n",
+                             "/prof") ==
+          "[Film Simulation]\nClutFilename=/prof/x.clf\n");
+    CHECK(l.resolveInProfile("[Film Simulation]\nClutFilename=file://B/x.clf\n") ==
+          "[Film Simulation]\nClutFilename=file://B/x.clf\n");
+    CHECK(l.fromUri("file://U/ctlscripts/S%20X.ctl") ==
+          dir + "/ctlscripts/S X.ctl");
+    CHECK(l.fromUri("file://U/../x").empty());
+    CHECK(l.toUri(dir + "/ctlscripts/a.ctl") == "file://U/ctlscripts/a.ctl");
     CHECK(l.fromUri("").empty() && l.fromUri("file://noslash").empty());
     setenv("HOME", "/home/someone", 1);
     CHECK(l.fromUri("file://H/.config/ART/luts/x.cube") ==

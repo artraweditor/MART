@@ -667,7 +667,11 @@ void Session::applyProfileFile(const std::string &path, bool append,
     // a LUT of MART's folder is `file://R/...` in a profile: for ART that is
     // relative to its own folder of LUTs
     const std::string original = slurp(path);
-    const std::string text = luts_.resolveInProfile(original);
+    // (a `file://B/...` one is relative to the folder of the profile, which is
+    // not that of the temporary copy that is made when the text is changed)
+    const auto slash = path.rfind('/');
+    const std::string text = luts_.resolveInProfile(
+        original, slash == std::string::npos ? "." : path.substr(0, slash));
     const bool hasHalation = halation::present(text),
                hasRetouch = retouch::present(text),
                hasLC = localcontrast::present(text);
