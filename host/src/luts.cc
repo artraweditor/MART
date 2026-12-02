@@ -149,7 +149,11 @@ std::string decode(const std::string &s)
 
 }  // namespace
 
-Luts::Luts(std::string dir) : dir_(std::move(dir)) {}
+Luts::Luts(std::string dir, std::string dataDir) :
+    dir_(std::move(dir)), dataDir_(std::move(dataDir))
+{
+    while (dataDir_.size() > 1 && dataDir_.back() == '/') dataDir_.pop_back();
+}
 
 nlohmann::json Luts::list()
 {
@@ -259,6 +263,11 @@ std::string Luts::path(const std::string &id) const
 
 std::string Luts::toUri(const std::string &path) const
 {
+    // ART's own files (the bundled luts/sigmoid.ctl) are in its data folder: S
+    if (!dataDir_.empty() && path.compare(0, dataDir_.size() + 1, dataDir_ + "/") == 0) {
+        const std::string rel = path.substr(dataDir_.size() + 1);
+        return safeRelative(rel) ? "file://S/" + encode(rel) : "";
+    }
     const std::string prefix = dir_ + "/";
     if (dir_.empty() || path.compare(0, prefix.size(), prefix) != 0) return "";
     const std::string rel = path.substr(prefix.size());
@@ -282,9 +291,12 @@ std::string Luts::fromUri(const std::string &s,
     if (host.empty() || host == "localhost") return path;
     // U: ART's user folder, which for MART is its folder of LUTs (so that
     // `file://U/ctlscripts/X.ctl` of a profile is `ctlscripts/X.ctl` here)
-    // S: ART's own folder, where its CTL scripts are in `ctlscripts`: it is
-    // taken as the same as U (a script installed there is imported here)
-    if (host == "R" || host == "U" || host == "S") return safeRelative(path.substr(1)) ? dir_ + path : "";
+    // S: ART's data folder, MART's own bundled one (with luts/sigmoid.ctl)
+    if (host == "S")
+        return !dataDir_.empty() && safeRelative(path.substr(1))
+                   ? dataDir_ + path
+                   : "";
+    if (host == "R" || host == "U") return safeRelative(path.substr(1)) ? dir_ + path : "";
     if (host == "H") {
         const char *home = std::getenv("HOME");
         return home && safeRelative(path.substr(1)) ? std::string(home) + path
@@ -319,7 +331,7 @@ std::string Luts::resolveInProfile(const std::string &text,
             // ART's R is relative to its own folder of LUTs: here it is MART's
             if (v.compare(0, 9, "file://R/") == 0 ||
                 v.compare(0, 9, "file://U/") == 0 ||
-                v.compare(0, 9, "file://S/") == 0 ||
+                (!dataDir_.empty() && v.compare(0, 9, "file://S/") == 0) ||
                 (!baseDir.empty() && v.compare(0, 9, "file://B/") == 0) ||
                 (!v.empty() && v[0] != '/' &&
                  v.compare(0, 7, "file://") != 0)) {

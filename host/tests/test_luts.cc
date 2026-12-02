@@ -165,7 +165,22 @@ int main()
     CHECK(l.fromUri("file://R/../etc/passwd")
               .empty());  // never out of the folder
     CHECK(l.fromUri("file://B/x").empty());  // no profile folder: unknown
-    CHECK(l.fromUri("file://S/ctlscripts/a.ctl") == dir + "/ctlscripts/a.ctl");
+    CHECK(l.fromUri("file://S/luts/sigmoid.ctl").empty());  // no data folder
+    {
+        // S is the data folder of the engine, with the bundled LUTs
+        Luts w(dir, "/app/data/");
+        CHECK(w.fromUri("file://S/luts/sigmoid.ctl") ==
+              "/app/data/luts/sigmoid.ctl");
+        CHECK(w.fromUri("file://S/../x").empty());
+        CHECK(w.toUri("/app/data/luts/sigmoid.ctl") ==
+              "file://S/luts/sigmoid.ctl");
+        CHECK(w.toUri(dir + "/x.ctl") == "file://R/x.ctl");
+        CHECK(w.resolveInProfile("[Film Simulation]\nClutFilename=file://S/luts/"
+                                 "sigmoid.ctl\n") ==
+              "[Film Simulation]\nClutFilename=/app/data/luts/sigmoid.ctl\n");
+        CHECK(l.resolveInProfile("[Film Simulation]\nClutFilename=file://S/a\n") ==
+              "[Film Simulation]\nClutFilename=file://S/a\n");
+    }
     CHECK(l.fromUri("file://B/my%20x.cube", "/prof") == "/prof/my x.cube");
     CHECK(l.fromUri("file://B/../x", "/prof").empty());
     CHECK(l.resolveInProfile("[Film Simulation]\nClutFilename=file://B/x.clf\n",

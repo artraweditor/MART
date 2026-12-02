@@ -59,7 +59,7 @@ std::string slurp(const std::string &p)
 Session::Session(const EngineOptions &o, std::vector<std::string> roots,
                  std::vector<ProfileDir> profileDirs, std::string lutDir) :
     opts_(o), roots_(std::move(roots)), tmpdir_(makeTempDir("mart-")),
-    profiles_(std::move(profileDirs)), luts_(std::move(lutDir))
+    profiles_(std::move(profileDirs)), luts_(std::move(lutDir), o.data_dir)
 {
     engine_ = Engine::create(o);
     version_ = nullptr;

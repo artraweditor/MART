@@ -33,7 +33,7 @@ namespace mart {
 class Luts {
 public:
     /** `dir` is the folder of the LUTs (made when the first one is imported) */
-    explicit Luts(std::string dir);
+    explicit Luts(std::string dir, std::string dataDir = "");
 
     /** [{"id","name","source"}]: the ids are opaque to the client ("d0:<path in
      * the folder>"); the name is that path */
@@ -59,7 +59,8 @@ public:
      * writes its own CTL scripts), else "" */
     std::string toUri(const std::string &path) const;
     /** the file that a `ClutFilename` of a profile means: an absolute path, a
-     * `file://` URI (no host, or R, U or S: relative to the folder, or B: relative to `baseDir`, the
+     * `file://` URI (no host, or R or U: relative to the folder, or S: relative to the
+     * data folder (MART's bundled one), or B: relative to `baseDir`, the
      * folder of the profile file; or H: the home
      * folder), or a path relative to the folder. "" if it cannot be told */
     std::string fromUri(const std::string &uriOrPath,
@@ -75,6 +76,7 @@ public:
 
 private:
     std::string dir_;
+    std::string dataDir_;  // ART's data folder (S), "" if unknown
 };
 
 }  // namespace mart
