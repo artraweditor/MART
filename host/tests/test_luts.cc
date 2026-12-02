@@ -63,6 +63,12 @@ template <class E, class F> static bool throws(F f)
     return false;
 }
 
+static void makeDirsT(const std::string &p)
+{
+    for (size_t i = 1; i <= p.size(); ++i)
+        if (i == p.size() || p[i] == '/') mkdir(p.substr(0, i).c_str(), 0755);
+}
+
 int main()
 {
     char tmpl[] = "/tmp/mart-test-XXXXXX";
@@ -172,6 +178,37 @@ int main()
         CHECK(w.fromUri("file://S/luts/sigmoid.ctl") ==
               "/app/data/luts/sigmoid.ctl");
         CHECK(w.fromUri("file://S/../x").empty());
+        {
+            const std::string data = d + "/data";
+            makeDirsT(data + "/luts");
+            makeDirsT(data + "/ctlscripts");
+            makeDirsT(data + "/luts/sub");
+            std::ofstream(data + "/luts/sub/deep.clf") << "d";
+            std::ofstream(data + "/luts/sigmoid.ctl") << "s";
+            std::ofstream(data + "/luts/notes.txt") << "s";
+            std::ofstream(data + "/ctlscripts/Zed.ctl") << "z";
+            Luts b(dir, data);
+            auto bl = b.list();
+            int nb = 0;
+            for (auto &e : bl)
+                if (e["source"] == "bundled") ++nb;
+            // only those of luts/ (not ctlscripts/), named without it
+            CHECK(nb == 2 && bl[bl.size() - 2]["id"] == "s0:sigmoid.ctl" &&
+                  bl[bl.size() - 1]["id"] == "s0:sub/deep.clf" &&
+                  bl[bl.size() - 2]["name"] == "sigmoid.ctl" &&
+                  bl[bl.size() - 2]["path"] == data + "/luts/sigmoid.ctl" &&
+                  bl[bl.size() - 2]["uri"] == "file://S/luts/sigmoid.ctl");
+            CHECK(b.path("s0:sigmoid.ctl") == data + "/luts/sigmoid.ctl");
+            CHECK(b.path("s0:../x.ctl").empty() &&
+                  b.path("s0:luts/sigmoid.ctl").empty() &&
+                  b.path("s0:missing.ctl").empty());
+            CHECK(l.path("s0:sigmoid.ctl").empty());  // no data folder
+            CHECK(throws<std::invalid_argument>(
+                [&] { b.rename("s0:sigmoid.ctl", "x"); }));
+            CHECK(throws<std::invalid_argument>(
+                [&] { b.remove("s0:sigmoid.ctl"); }));
+            CHECK(exists(data + "/luts/sigmoid.ctl"));
+        }
         CHECK(w.toUri("/app/data/luts/sigmoid.ctl") ==
               "file://S/luts/sigmoid.ctl");
         CHECK(w.toUri(dir + "/x.ctl") == "file://R/x.ctl");

@@ -96,8 +96,10 @@ export function lutName(
  */
 export function matchLut(key: unknown, luts: LutEntry[]): LutEntry | null {
     if (typeof key !== "string" || key === "") return null;
-    const byId = luts.find((l) => l.id === key);
-    if (byId) return byId;
+    const exact = luts.find(
+        (l) => l.id === key || l.path === key || l.uri === key,
+    );
+    if (exact) return exact;
     const m = /^file:\/\/[^/]*(\/.*)$/.exec(key);
     let p = m ? m[1]! : key;
     try {
@@ -106,8 +108,11 @@ export function matchLut(key: unknown, luts: LutEntry[]): LutEntry | null {
         /* not escaped */
     }
     let best: LutEntry | null = null;
+    // (the LUTs that come with the app are matched only exactly, above: their
+    // name has the folder `luts/`, which MART's own folder has too)
     for (const l of luts)
         if (
+            l.source !== "bundled" &&
             (p === l.name || p === "/" + l.name || p.endsWith("/" + l.name)) &&
             (!best || l.name.length > best.name.length)
         )
@@ -120,7 +125,7 @@ export function matchLut(key: unknown, luts: LutEntry[]): LutEntry | null {
  * engine reports
  */
 export const isLutId = (key: unknown): boolean =>
-    typeof key === "string" && /^(u\d+|d\d+:.+)$/.test(key);
+    typeof key === "string" && /^(u\d+|[ds]\d+:.+)$/.test(key);
 
 const digits = (step: number): number =>
     step >= 1

@@ -36,7 +36,9 @@ public:
     explicit Luts(std::string dir, std::string dataDir = "");
 
     /** [{"id","name","source"}]: the ids are opaque to the client ("d0:<path in
-     * the folder>"); the name is that path */
+     * the folder>"); the name is that path. Then the LUTs that come with the
+     * app (source "bundled", "s0:<path in the `luts` folder of the data
+     * folder>"), which `rename` and `remove` refuse */
     nlohmann::json list();
     /** store a LUT in the folder under this file name (it must have the
      * extension of a format of ART's; it can have a relative folder, like

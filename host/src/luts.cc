@@ -166,7 +166,28 @@ nlohmann::json Luts::list()
                   return lower(a) != lower(b) ? lower(a) < lower(b) : a < b;
               });
     for (auto &f : files)
-        r.push_back({{"id", "d0:" + f}, {"name", f}, {"source", "mine"}});
+        r.push_back({{"id", "d0:" + f},
+                     {"name", f},
+                     {"source", "mine"},
+                     {"path", dir_ + "/" + f},
+                     {"uri", toUri(dir_ + "/" + f)}});
+    // the LUTs that come with the app, in the `luts` folder of the data folder
+    // of the engine (`file://S/luts/...`), where ART's Film Simulation looks
+    // for its own: they can be used, not changed
+    if (!dataDir_.empty()) {
+        std::vector<std::string> bundled;
+        scan(dataDir_ + "/luts", "", 0, bundled);
+        std::sort(bundled.begin(), bundled.end(),
+                  [](const std::string &a, const std::string &b) {
+                      return lower(a) != lower(b) ? lower(a) < lower(b) : a < b;
+                  });
+        for (auto &f : bundled)
+            r.push_back({{"id", "s0:" + f},
+                         {"name", f},
+                         {"source", "bundled"},
+                         {"path", dataDir_ + "/luts/" + f},
+                         {"uri", toUri(dataDir_ + "/luts/" + f)}});
+    }
     return r;
 }
 
@@ -216,6 +237,8 @@ nlohmann::json Luts::import(const std::string &fileName,
 
 nlohmann::json Luts::rename(const std::string &id, const std::string &newName)
 {
+    if (id.compare(0, 3, "s0:") == 0 && !path(id).empty())
+        throw std::invalid_argument("a LUT that comes with MART cannot be renamed");
     const std::string from = path(id);
     if (from.empty()) throw std::out_of_range("no such LUT");
     const std::string oldRel = id.substr(3);
@@ -245,6 +268,8 @@ nlohmann::json Luts::rename(const std::string &id, const std::string &newName)
 
 void Luts::remove(const std::string &id)
 {
+    if (id.compare(0, 3, "s0:") == 0 && !path(id).empty())
+        throw std::invalid_argument("a LUT that comes with MART cannot be deleted");
     const std::string file = path(id);
     if (file.empty()) throw std::out_of_range("no such LUT");
     if (unlink(file.c_str()) != 0)
@@ -253,10 +278,12 @@ void Luts::remove(const std::string &id)
 
 std::string Luts::path(const std::string &id) const
 {
-    if (id.compare(0, 3, "d0:") != 0) return "";
+    const bool bundled = id.compare(0, 3, "s0:") == 0;
+    if (id.compare(0, 3, "d0:") != 0 && !(bundled && !dataDir_.empty()))
+        return "";
     const std::string rel = id.substr(3);
     if (!safeRelative(rel) || extensionOf(rel).empty()) return "";
-    std::string p = dir_ + "/" + rel;
+    std::string p = (bundled ? dataDir_ + "/luts" : dir_) + "/" + rel;
     struct stat st;
     return stat(p.c_str(), &st) == 0 && S_ISREG(st.st_mode) ? p : "";
 }

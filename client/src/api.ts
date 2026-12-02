@@ -313,7 +313,11 @@ export interface LutEntry {
     id: string;
     /** the path in MART's folder of LUTs, with the extension */
     name: string;
+    /** "mine" (MART's folder) or "bundled" (comes with the app: not to be changed) */
     source: string;
+    /** the file, and the `file://` URI that a profile has for it (when listed) */
+    path?: string;
+    uri?: string;
 }
 
 export async function listLuts(): Promise<LutEntry[]> {

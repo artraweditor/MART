@@ -678,6 +678,8 @@ int run(int argc, char **argv, const ReadyFn &ready)
                 w.submit([&] { session->luts().remove(id); }).get();
             } catch (const std::out_of_range &e) {
                 throw ApiError(404, e.what());
+            } catch (const std::invalid_argument &e) {
+                throw ApiError(400, e.what());
             }
             sendJson(res,
                      w.submit([&] { return session->luts().list(); }).get());

@@ -109,9 +109,28 @@ const decoded = (v) => decodeURIComponent(v);
 try {
     // ---- the folder ---------------------------------------------------------
     assert.deepEqual(
-        (await lutList()).filter((l) => l.name !== "sigmoid.ctl"),
+        (await lutList()).filter(
+            (l) => l.source !== "bundled" && l.name !== "sigmoid.ctl",
+        ),
         [],
-        "nothing of ART's: only what the host's folder has",
+        "only what the host's folder has, and the bundled ones",
+    );
+    // the LUTs that come with the app: listed, and neither renamed nor deleted
+    const bundled = (await lutList()).filter((l) => l.source === "bundled");
+    const sig = bundled.find((l) => l.name === "sigmoid.ctl");
+    assert.ok(sig, "the bundled sigmoid.ctl is listed");
+    assert.equal(sig.id, "s0:sigmoid.ctl");
+    assert.equal(sig.uri, "file://S/luts/sigmoid.ctl");
+    assert.equal(
+        (await post("/api/luts/rename", { id: sig.id, name: "x" })).status,
+        400,
+    );
+    assert.equal((await post("/api/luts/delete", { id: sig.id })).status, 400);
+    assert.equal(
+        (await fetch(base + "/api/lut/params?id=" + encodeURIComponent(sig.id)))
+            .status,
+        200,
+        "its parameters can be read",
     );
     let r = await importLut("grade.ctl");
     assert.equal(r.status, 201);

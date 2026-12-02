@@ -297,6 +297,33 @@ test(
     },
 );
 
+test("the LUTs that come with the app are matched exactly", () => {
+    const luts = [
+        {
+            id: "d0:sigmoid.ctl",
+            name: "sigmoid.ctl",
+            source: "mine",
+            path: "/h/.config/MART/luts/sigmoid.ctl",
+            uri: "file://R/sigmoid.ctl",
+        },
+        {
+            id: "s0:sigmoid.ctl",
+            name: "sigmoid.ctl",
+            source: "bundled",
+            path: "/app/data/luts/sigmoid.ctl",
+            uri: "file://S/luts/sigmoid.ctl",
+        },
+    ];
+    const m = (k) => matchLut(k, luts)?.id ?? null;
+    assert.equal(m("s0:sigmoid.ctl"), "s0:sigmoid.ctl");
+    assert.equal(m("file://S/luts/sigmoid.ctl"), "s0:sigmoid.ctl");
+    assert.equal(m("/app/data/luts/sigmoid.ctl"), "s0:sigmoid.ctl");
+    // the same name in MART's own folder: not mistaken for the bundled one
+    assert.equal(m("/h/.config/MART/luts/sigmoid.ctl"), "d0:sigmoid.ctl");
+    assert.equal(m("file://R/sigmoid.ctl"), "d0:sigmoid.ctl");
+    assert.equal(m("/elsewhere/luts/sigmoid.ctl"), "d0:sigmoid.ctl");
+});
+
 test("which LUT of MART's folder a profile means", () => {
     const luts = [
         { id: "d0:a.cube", name: "a.cube", source: "mine" },

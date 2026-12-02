@@ -106,7 +106,18 @@ export function buildClutPanel(host: ControlHost): Control {
             select.append(o);
         };
         add("", "None");
-        for (const l of luts) add(l.id, l.name);
+        for (const l of luts) if (l.source !== "bundled") add(l.id, l.name);
+        const bundled = luts.filter((l) => l.source === "bundled");
+        if (bundled.length) {
+            const g = el("optgroup");
+            g.label = "Bundled";
+            for (const l of bundled) {
+                const o = el("option", { text: l.name });
+                o.value = l.id;
+                g.append(o);
+            }
+            select.append(g);
+        }
         const match = matchLut(key, luts);
         if (key && !match)
             add(OTHER, `${lutName(key, picked)} (not in MART's folder)`);
@@ -212,13 +223,24 @@ export function buildClutPanel(host: ControlHost): Control {
         );
         const render = (): void => {
             list.replaceChildren();
-            status.textContent = luts.length ? "" : "No LUT yet: import one.";
+            status.textContent = luts.some((l) => l.source === "mine")
+                ? ""
+                : "No LUT of your own yet: import one.";
             for (const l of luts) {
                 const row = el("div", { class: "look-row" });
                 const name = el("span", {
                     class: "row-btn lut-name",
                     text: l.name,
                 });
+                // the LUTs that come with the app can be used, not changed
+                if (l.source === "bundled") {
+                    row.append(
+                        name,
+                        el("span", { class: "muted", text: "bundled" }),
+                    );
+                    list.append(row);
+                    continue;
+                }
                 const more = el("button", { class: "more", text: "⋯" });
                 more.type = "button";
                 more.setAttribute("aria-expanded", "false");
