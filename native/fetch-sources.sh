@@ -18,7 +18,7 @@ fetch() { # file url
   local f=$SRC/$1
   if [ -s "$f" ] && tar -tf "$f" >/dev/null 2>&1; then return; fi
   echo "== $1"
-  curl -fL --retry 3 --retry-delay 5 -sS -o "$f.part" "$2"
+  curl -fL --retry 6 --retry-all-errors --retry-delay 10 -sS -o "$f.part" "$2"
   tar -tf "$f.part" >/dev/null || { echo "$1: not a readable archive" >&2; exit 1; }
   mv "$f.part" "$f"
 }
