@@ -56,6 +56,12 @@ jobs:
         run: |
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then V=$GITHUB_REF_NAME; else V=nightly-${GITHUB_SHA::7}; fi
           echo "MART_VERSION=$V" >> "$GITHUB_ENV"
+          # versionCode: Android only updates an app to a higher one. It is the code of the version
+          # times 100000, plus the run number for a nightly (so that nightlies of one version grow
+          # with every run) or 99999 for a tag (a release is newer than the nightlies before it)
+          BASE=$(MART_VERSION=$V native/version.sh code)
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then N=99999; else N=$(( GITHUB_RUN_NUMBER % 99999 )); fi
+          echo "MART_VERSION_CODE=$(( BASE * 100000 + N ))" >> "$GITHUB_ENV"
 
       - name: Checkout ART
         uses: actions/checkout@v4
@@ -152,6 +158,7 @@ jobs:
           # the app has the version of the host (MART_VERSION, see native/version.sh)
           "$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS/aapt2" dump badging "$GITHUB_WORKSPACE/MART-android-arm64-$MART_VERSION.apk" \
             | grep -o "versionCode='[0-9]*' versionName='[^']*'" | tee badging.txt
+          grep -q "versionCode='$MART_VERSION_CODE'" badging.txt || { echo "the versionCode of the apk is not $MART_VERSION_CODE"; exit 1; }
           grep -q "versionName='$MART_VERSION'" badging.txt || { echo "the version of the apk is not $MART_VERSION"; exit 1; }
 
       - uses: actions/upload-artifact@v4
