@@ -25,11 +25,11 @@
 
 import type { ClutInfo, ClutParam, LutEntry } from "./api.js";
 import type {
-    ChoiceDef,
-    ControlDef,
-    Getter,
-    SliderDef,
-    ToggleDef,
+  ChoiceDef,
+  ControlDef,
+  Getter,
+  SliderDef,
+  ToggleDef,
 } from "./tools.js";
 import type { Params } from "./live.js";
 
@@ -43,30 +43,30 @@ export type ParamValues = Record<string, number[]>;
  * there)
  */
 export function parseClutParams(v: unknown): ParamValues {
-    const out: ParamValues = {};
-    if (typeof v === "string") {
-        for (const entry of v.split(";")) {
-            const eq = entry.indexOf("=");
-            if (eq <= 0) continue;
-            const nums = entry
-                .slice(eq + 1)
-                .split(",")
-                .map(Number);
-            if (nums.length && nums.every(Number.isFinite))
-                out[entry.slice(0, eq)] = nums;
-        }
-    } else if (v && typeof v === "object") {
-        for (const [k, a] of Object.entries(v as Record<string, unknown>))
-            if (Array.isArray(a)) out[k] = a.map(Number);
+  const out: ParamValues = {};
+  if (typeof v === "string") {
+    for (const entry of v.split(";")) {
+      const eq = entry.indexOf("=");
+      if (eq <= 0) continue;
+      const nums = entry
+        .slice(eq + 1)
+        .split(",")
+        .map(Number);
+      if (nums.length && nums.every(Number.isFinite))
+        out[entry.slice(0, eq)] = nums;
     }
-    return out;
+  } else if (v && typeof v === "object") {
+    for (const [k, a] of Object.entries(v as Record<string, unknown>))
+      if (Array.isArray(a)) out[k] = a.map(Number);
+  }
+  return out;
 }
 
 /** every parameter with its value: the profile's, else the script's default */
 export function withDefaults(info: ClutInfo, v: ParamValues): ParamValues {
-    const out: ParamValues = {};
-    for (const p of info.params) out[p.name] = [...(v[p.name] ?? p.default)];
-    return out;
+  const out: ParamValues = {};
+  for (const p of info.params) out[p.name] = [...(v[p.name] ?? p.default)];
+  return out;
 }
 
 /**
@@ -74,18 +74,18 @@ export function withDefaults(info: ClutInfo, v: ParamValues): ParamValues {
  * an id of the host
  */
 export function lutName(
-    key: unknown,
-    known?: { id: string; name: string } | null,
+  key: unknown,
+  known?: { id: string; name: string } | null,
 ): string {
-    if (typeof key !== "string" || key === "") return "";
-    if (known && key === known.id) return known.name;
-    let p = key.replace(/^file:\/\//, "");
-    try {
-        p = decodeURIComponent(p);
-    } catch {
-        /* not escaped */
-    }
-    return p.slice(p.lastIndexOf("/") + 1);
+  if (typeof key !== "string" || key === "") return "";
+  if (known && key === known.id) return known.name;
+  let p = key.replace(/^file:\/\//, "");
+  try {
+    p = decodeURIComponent(p);
+  } catch {
+    /* not escaped */
+  }
+  return p.slice(p.lastIndexOf("/") + 1);
 }
 
 /**
@@ -95,29 +95,29 @@ export function lutName(
  * compared). Null if it is none of them.
  */
 export function matchLut(key: unknown, luts: LutEntry[]): LutEntry | null {
-    if (typeof key !== "string" || key === "") return null;
-    const exact = luts.find(
-        (l) => l.id === key || l.path === key || l.uri === key,
-    );
-    if (exact) return exact;
-    const m = /^file:\/\/[^/]*(\/.*)$/.exec(key);
-    let p = m ? m[1]! : key;
-    try {
-        p = decodeURIComponent(p);
-    } catch {
-        /* not escaped */
-    }
-    let best: LutEntry | null = null;
-    // (the LUTs that come with the app are matched only exactly, above: their
-    // name has the folder `luts/`, which MART's own folder has too)
-    for (const l of luts)
-        if (
-            l.source !== "bundled" &&
-            (p === l.name || p === "/" + l.name || p.endsWith("/" + l.name)) &&
-            (!best || l.name.length > best.name.length)
-        )
-            best = l;
-    return best;
+  if (typeof key !== "string" || key === "") return null;
+  const exact = luts.find(
+    (l) => l.id === key || l.path === key || l.uri === key,
+  );
+  if (exact) return exact;
+  const m = /^file:\/\/[^/]*(\/.*)$/.exec(key);
+  let p = m ? m[1]! : key;
+  try {
+    p = decodeURIComponent(p);
+  } catch {
+    /* not escaped */
+  }
+  let best: LutEntry | null = null;
+  // (the LUTs that come with the app are matched only exactly, above: their
+  // name has the folder `luts/`, which MART's own folder has too)
+  for (const l of luts)
+    if (
+      l.source !== "bundled" &&
+      (p === l.name || p === "/" + l.name || p.endsWith("/" + l.name)) &&
+      (!best || l.name.length > best.name.length)
+    )
+      best = l;
+  return best;
 }
 
 /**
@@ -125,37 +125,33 @@ export function matchLut(key: unknown, luts: LutEntry[]): LutEntry | null {
  * engine reports
  */
 export const isLutId = (key: unknown): boolean =>
-    typeof key === "string" && /^(u\d+|[ds]\d+:.+)$/.test(key);
+  typeof key === "string" && /^(u\d+|[ds]\d+:.+)$/.test(key);
 
 const digits = (step: number): number =>
-    step >= 1
-        ? 0
-        : Math.min(4, Math.max(0, Math.ceil(-Math.log10(step) - 1e-9)));
+  step >= 1 ? 0 : Math.min(4, Math.max(0, Math.ceil(-Math.log10(step) - 1e-9)));
 
 /** reads and writes element `i` of parameter `p` */
 function accessors(
-    info: ClutInfo,
-    p: ClutParam,
-    i: number,
-    toUi: (v: number) => number,
-    fromUi: (v: number) => number,
+  info: ClutInfo,
+  p: ClutParam,
+  i: number,
+  toUi: (v: number) => number,
+  fromUi: (v: number) => number,
 ) {
-    return {
-        read: (params: Params): number => {
-            const v =
-                parseClutParams(params[GROUP]?.[KEY])[p.name]?.[i] ??
-                p.default[i] ??
-                0;
-            return toUi(v);
-        },
-        write: (value: unknown, get: Getter): Record<string, unknown> => {
-            const all = withDefaults(info, parseClutParams(get(GROUP, KEY)));
-            const list = all[p.name] ?? [];
-            list[i] = fromUi(Number(value));
-            all[p.name] = list;
-            return { [KEY]: all };
-        },
-    };
+  return {
+    read: (params: Params): number => {
+      const v =
+        parseClutParams(params[GROUP]?.[KEY])[p.name]?.[i] ?? p.default[i] ?? 0;
+      return toUi(v);
+    },
+    write: (value: unknown, get: Getter): Record<string, unknown> => {
+      const all = withDefaults(info, parseClutParams(get(GROUP, KEY)));
+      const list = all[p.name] ?? [];
+      list[i] = fromUi(Number(value));
+      all[p.name] = list;
+      return { [KEY]: all };
+    },
+  };
 }
 
 /**
@@ -163,114 +159,109 @@ function accessors(
  * only listed
  */
 export function paramDefs(info: ClutInfo): ControlDef[] {
-    const defs: ControlDef[] = [];
-    let group = "";
-    for (const p of info.params) {
-        if (p.group && p.group !== group)
-            defs.push({ kind: "heading", label: p.group, group: GROUP });
-        group = p.group || group;
-        const base = { label: p.label || p.name, group: GROUP, key: KEY };
-        const id = (v: number): number => v;
-        switch (p.type) {
-            case "float":
-            case "int": {
-                const a = accessors(
-                    info,
-                    p,
-                    0,
-                    id,
-                    p.type === "int" ? Math.round : id,
-                );
-                const d: SliderDef = {
-                    ...base,
-                    kind: "slider",
-                    min: p.min,
-                    max: p.max,
-                    step: p.step || (p.type === "int" ? 1 : 0.01),
-                    def: p.default[0] ?? 0,
-                    digits: p.type === "int" ? 0 : digits(p.step || 0.01),
-                    ...a,
-                };
-                defs.push(d);
-                break;
-            }
-            case "bool": {
-                const a = accessors(
-                    info,
-                    p,
-                    0,
-                    (v) => v,
-                    (v) => (v ? 1 : 0),
-                );
-                const d: ToggleDef = {
-                    ...base,
-                    kind: "toggle",
-                    def: (p.default[0] ?? 0) !== 0,
-                    read: (params) => a.read(params) !== 0,
-                    write: a.write,
-                };
-                defs.push(d);
-                break;
-            }
-            case "choice": {
-                const a = accessors(info, p, 0, id, id);
-                const d: ChoiceDef = {
-                    ...base,
-                    kind: "choice",
-                    options: (p.choices ?? []).map((c) => ({
-                        value: c.value,
-                        label: c.label,
-                    })),
-                    def: p.default[0] ?? 0,
-                    ...a,
-                };
-                defs.push(d);
-                break;
-            }
-            case "huesat": {
-                // hue in radians and saturation: the hue is shown in degrees
-                const h = accessors(
-                    info,
-                    p,
-                    0,
-                    (v) => (v * 180) / Math.PI,
-                    (v) => (v * Math.PI) / 180,
-                );
-                const s = accessors(info, p, 1, id, id);
-                defs.push({
-                    ...base,
-                    label: `${base.label}: hue`,
-                    kind: "slider",
-                    min: -180,
-                    max: 180,
-                    step: 1,
-                    def: ((p.default[0] ?? 0) * 180) / Math.PI,
-                    digits: 0,
-                    ...h,
-                });
-                defs.push({
-                    ...base,
-                    label: `${base.label}: saturation`,
-                    kind: "slider",
-                    min: 0,
-                    max: 1,
-                    step: 0.01,
-                    def: p.default[1] ?? 0,
-                    digits: 2,
-                    ...s,
-                });
-                break;
-            }
-            default:
-                // a curve: kept as it is in the profile
-                defs.push({
-                    kind: "heading",
-                    label: `${p.label || p.name}: a curve, edit it in ART`,
-                    group: GROUP,
-                });
-        }
+  const defs: ControlDef[] = [];
+  let group = "";
+  for (const p of info.params) {
+    if (p.group && p.group !== group)
+      defs.push({ kind: "heading", label: p.group, group: GROUP });
+    group = p.group || group;
+    const base = { label: p.label || p.name, group: GROUP, key: KEY };
+    const id = (v: number): number => v;
+    switch (p.type) {
+      case "float":
+      case "int": {
+        const a = accessors(info, p, 0, id, p.type === "int" ? Math.round : id);
+        const d: SliderDef = {
+          ...base,
+          kind: "slider",
+          min: p.min,
+          max: p.max,
+          step: p.step || (p.type === "int" ? 1 : 0.01),
+          def: p.default[0] ?? 0,
+          digits: p.type === "int" ? 0 : digits(p.step || 0.01),
+          ...a,
+        };
+        defs.push(d);
+        break;
+      }
+      case "bool": {
+        const a = accessors(
+          info,
+          p,
+          0,
+          (v) => v,
+          (v) => (v ? 1 : 0),
+        );
+        const d: ToggleDef = {
+          ...base,
+          kind: "toggle",
+          def: (p.default[0] ?? 0) !== 0,
+          read: (params) => a.read(params) !== 0,
+          write: a.write,
+        };
+        defs.push(d);
+        break;
+      }
+      case "choice": {
+        const a = accessors(info, p, 0, id, id);
+        const d: ChoiceDef = {
+          ...base,
+          kind: "choice",
+          options: (p.choices ?? []).map((c) => ({
+            value: c.value,
+            label: c.label,
+          })),
+          def: p.default[0] ?? 0,
+          ...a,
+        };
+        defs.push(d);
+        break;
+      }
+      case "huesat": {
+        // hue in radians ([-PI, PI]) and saturation: the hue is shown
+        // in degrees, from 0 to 360, as in ART
+        const toDeg = (v: number): number =>
+          ((((v * 180) / Math.PI) % 360) + 360) % 360;
+        const toRad = (v: number): number => {
+          const r = (((v % 360) + 360) % 360) * (Math.PI / 180);
+          return r > Math.PI ? r - 2 * Math.PI : r;
+        };
+        const h = accessors(info, p, 0, toDeg, toRad);
+        const s = accessors(info, p, 1, id, id);
+        defs.push({
+          ...base,
+          label: `${base.label}: hue`,
+          kind: "slider",
+          min: 0,
+          max: 360,
+          step: 1,
+          def: toDeg(p.default[0] ?? 0),
+          digits: 0,
+          ...h,
+        });
+        defs.push({
+          ...base,
+          label: `${base.label}: saturation`,
+          kind: "slider",
+          min: 0,
+          max: 1,
+          step: 0.01,
+          def: p.default[1] ?? 0,
+          digits: 2,
+          ...s,
+        });
+        break;
+      }
+      default:
+        // a curve: kept as it is in the profile
+        defs.push({
+          kind: "heading",
+          label: `${p.label || p.name}: a curve, edit it in ART`,
+          group: GROUP,
+        });
     }
-    return defs;
+  }
+  return defs;
 }
 
 /**
@@ -278,25 +269,25 @@ export function paramDefs(info: ClutInfo): ControlDef[] {
  * script, and "reset"
  */
 export function presetsDef(info: ClutInfo): ChoiceDef | null {
-    if (!info.params.length) return null;
-    const options = [
-        ...info.presets.map((p) => ({ value: p.key, label: p.label })),
-        { value: "", label: "Reset" },
-    ];
-    return {
-        kind: "choice",
-        label: "Presets",
-        group: GROUP,
-        key: KEY,
-        options,
-        def: "-",
-        // none stays selected: choosing is an action, not a state
-        read: () => "-",
-        write: (value) => {
-            const preset = info.presets.find((p) => p.key === value);
-            return { [KEY]: preset ? withDefaults(info, preset.values) : {} };
-        },
-    };
+  if (!info.params.length) return null;
+  const options = [
+    ...info.presets.map((p) => ({ value: p.key, label: p.label })),
+    { value: "", label: "Reset" },
+  ];
+  return {
+    kind: "choice",
+    label: "Presets",
+    group: GROUP,
+    key: KEY,
+    options,
+    def: "-",
+    // none stays selected: choosing is an action, not a state
+    read: () => "-",
+    write: (value) => {
+      const preset = info.presets.find((p) => p.key === value);
+      return { [KEY]: preset ? withDefaults(info, preset.values) : {} };
+    },
+  };
 }
 
 /**
@@ -304,15 +295,15 @@ export function presetsDef(info: ClutInfo): ChoiceDef | null {
  * the defaults
  */
 export const lutDef: ChoiceDef = {
-    kind: "choice",
-    label: "LUT",
-    group: GROUP,
-    key: "ClutFilename",
-    options: [],
-    def: "",
-    write: (value) => ({
-        ClutFilename: String(value),
-        ClutParams: {},
-        Enabled: value !== "",
-    }),
+  kind: "choice",
+  label: "LUT",
+  group: GROUP,
+  key: "ClutFilename",
+  options: [],
+  def: "",
+  write: (value) => ({
+    ClutFilename: String(value),
+    ClutParams: {},
+    Enabled: value !== "",
+  }),
 };

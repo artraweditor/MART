@@ -245,6 +245,19 @@ test("hue and saturation: the hue is shown in degrees", () => {
             ) - 180,
         ) < 1e-4,
     );
+    // from 0 to 360: a negative hue is shown as its equivalent
+    assert.ok(
+        Math.abs(
+            readValue(
+                { "Film Simulation": { ClutParams: "tint=-1.570796,0.5;" } },
+                hue,
+            ) - 270,
+        ) < 1e-4,
+    );
+    const q = patchFor(hue, 270, get("tint=0.000000,0.500000;"))[
+        "Film Simulation"
+    ].ClutParams.tint;
+    assert.ok(Math.abs(q[0] + Math.PI / 2) < 1e-9);
     assert.deepEqual(
         patchFor(by(defs, "Tint: saturation"), 0.7, get(""))["Film Simulation"]
             .ClutParams.tint,
