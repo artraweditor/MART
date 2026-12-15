@@ -27,6 +27,7 @@
 #include "retouch.h"
 #include "icctag.h"
 #include "sections.h"
+#include "xmp.h"
 #include <cctype>
 #include <cmath>
 #include <cstdlib>
@@ -299,7 +300,7 @@ json Session::open(const std::string &path, bool discard)
     command({"open", p});
     file_ = p;
     dirty_ = false;
-    info_ = command({"get-info"});
+    refreshInfo();
     applyOpeningDefaults();
     return info_;
 }
@@ -307,6 +308,9 @@ json Session::open(const std::string &path, bool discard)
 void Session::refreshInfo()
 {
     json i = command({"get-info"});
+    // the rating and label in the .xmp sidecar, if there is one (read-only)
+    const xmp::Marks m = xmp::read(file_);
+    if (m.found) i["xmp"] = {{"rating", m.rating}, {"label", m.label}};
     info_ = i;
 }
 

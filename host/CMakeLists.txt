@@ -28,7 +28,7 @@ find_package(Threads REQUIRED)
 add_library(mart-host STATIC src/app.cc src/session.cc src/editor.cc src/arp.cc
     src/profiles.cc src/luts.cc src/halation.cc src/localcontrast.cc src/retouch.cc src/sections.cc
     src/icctag.cc src/exportreq.cc src/exporter.cc src/libart_dyn.cc
-    src/tempdir.cc)
+    src/tempdir.cc src/xmp.cc)
 target_include_directories(mart-host PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(mart-host PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
 target_compile_options(mart-host PRIVATE -Wall -Wextra)
@@ -51,6 +51,10 @@ target_include_directories(test_arp PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(test_arp PRIVATE
     MART_KNOWN_KEYS="${CMAKE_CURRENT_SOURCE_DIR}/data/known_keys.json")
 add_test(NAME arp COMMAND test_arp)
+
+add_executable(test_xmp tests/test_xmp.cc src/xmp.cc)
+target_include_directories(test_xmp PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+add_test(NAME xmp COMMAND test_xmp)
 
 add_executable(test_halation tests/test_halation.cc src/halation.cc)
 target_include_directories(test_halation PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

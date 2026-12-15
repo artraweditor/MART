@@ -1015,3 +1015,47 @@ details.fold[open] > summary {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
+
+/* rating and colour label */
+.rate-stars {
+    display: flex;
+    gap: 4px;
+    justify-content: center;
+    margin: 6px 0 14px;
+}
+.rate-stars .star {
+    min-width: var(--tap);
+    min-height: var(--tap);
+    font-size: 2rem;
+    line-height: 1;
+    padding: 0;
+    background: none;
+    border: 0;
+    color: var(--muted);
+}
+.rate-stars .star.on {
+    color: var(--accent);
+}
+.rate-labels {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+}
+.rate-labels .chip[aria-pressed="true"] {
+    background: var(--accent);
+    color: var(--on-accent);
+}
+.rate-labels .swatch {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    padding: 0;
+}
+.rate-labels .swatch.on {
+    border-color: var(--fg);
+    box-shadow: 0 0 0 2px var(--bg) inset;
+}

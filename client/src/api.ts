@@ -42,6 +42,8 @@ export interface ImageInfo {
     shutter_s: number | null;
     exposure_compensation: number | null;
     orientation: string | null;
+    /** rating and label in the .xmp sidecar, if the image has one */
+    xmp?: { rating: number; label: number };
 }
 
 export interface Status {

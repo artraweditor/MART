@@ -88,6 +88,10 @@ Spec L(size_t n, double lo, double hi)
 const std::map<std::string, Group> &table()
 {
     static const std::map<std::string, Group> t = {
+        // the rating (-1: none) and colour label (0: none, 1..5: red, yellow,
+        // green, blue, purple) that ART keeps in the sidecar
+        {"General",
+         {{"Rank", I(-1, 5)}, {"ColorLabel", I(0, 5)}, {"InTrash", B()}}},
         {"Exposure",
          {{"Enabled", B()},
           {"Compensation", D(-12, 12)},

@@ -47,6 +47,7 @@ import {
 import type { RatioKey } from "./croptool.js";
 import { showExport } from "./exportsheet.js";
 import { showInfo } from "./info.js";
+import { effectiveMarks, marksPatch, showRating } from "./rating.js";
 import { Live } from "./live.js";
 import type {
     FrameHeader,
@@ -97,9 +98,11 @@ onOpening((path) => {
 const profilesBtn = $<HTMLButtonElement>("profiles");
 const exportBtn = $<HTMLButtonElement>("export");
 const infoBtn = $<HTMLButtonElement>("info");
+const rateBtn = $<HTMLButtonElement>("rate");
 const openBtn = $<HTMLButtonElement>("open");
 
 let params: Params = {};
+let imageXmp: ImageInfo["xmp"]; // the marks in the .xmp sidecar of the image
 let fileName = "";
 let dragging = false; // a slider is being dragged: render half-size frames
 // size of the image as `preview` shows it (changes with a quarter turn)
@@ -238,9 +241,9 @@ const throttle = new FrameThrottle((patch, key) => {
 // ---- applying patches from the tools ----------------------------------------
 
 /** a discrete change (a button, a tap): applied at once */
-function applyPatch(patch: Patch): void {
+function applyPatch(patch: Patch, key = ""): void {
     mergePatch(params, patch);
-    throttle.push(patch, "");
+    throttle.push(patch, key);
     throttle.flush();
     syncControls();
 }
@@ -592,6 +595,7 @@ function show(info: ImageInfo): void {
     // a new image: start from scratch even if it has the same size
     imgW = imgH = 0;
     params = {};
+    imageXmp = info.xmp;
     applySize(info.full_width, info.full_height);
     const v = preview.request(false);
     if (v) live.sync(v);
@@ -727,6 +731,13 @@ infoBtn.addEventListener("click", async () => {
         onError(e);
     }
 });
+rateBtn.addEventListener("click", () =>
+    showRating({
+        marks: () => effectiveMarks(params, imageXmp),
+        // one history entry for a run of changes
+        set: (m) => applyPatch(marksPatch(m), "rating"),
+    }),
+);
 openBtn.addEventListener("click", () => showOpen({ save, opened: show }));
 // the app hands over an image (window event "mart-open", detail: {path})
 window.addEventListener("mart-open", (ev) => {

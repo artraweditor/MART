@@ -227,7 +227,9 @@ int main()
     CHECK(refused(json::array()));
     CHECK(refused({{"Nope", {{"A", 1}}}}));
     CHECK(refused({{"Version", {{"Version", 1}}}}));  // never writable
-    CHECK(refused({{"General", {{"Rank", 5}}}}));
+    CHECK(!refused({{"General", {{"Rank", 5}, {"ColorLabel", 3}}}}));
+    CHECK(refused({{"General", {{"Rank", 6}}}}));
+    CHECK(refused({{"General", {{"ColorLabel", -1}}}}));
     CHECK(refused({{"Exposure", {{"Nope", 1}}}}));
     CHECK(refused({{"Exposure", {{"Compensation", 13}}}}));   // out of range
     CHECK(refused({{"Exposure", {{"Compensation", "1"}}}}));  // wrong type
