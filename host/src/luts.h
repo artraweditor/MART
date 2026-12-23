@@ -35,8 +35,11 @@ public:
     /** `dir` is the folder of the LUTs (made when the first one is imported) */
     explicit Luts(std::string dir, std::string dataDir = "");
 
-    /** [{"id","name","source"}]: the ids are opaque to the client ("d0:<path in
-     * the folder>"); the name is that path. Then the LUTs that come with the
+    /** [{"id","name","label","hidden","source"}]: the ids are opaque to the
+     * client ("d0:<path in the folder>"); the name is that path. The label is
+     * the name to show (the `@ART-label` of a CTL script, else the file name
+     * without extension), which orders the list; hidden is true for a CTL
+     * script whose file name starts with `_`. Then the LUTs that come with the
      * app (source "bundled", "s0:<path in the `luts` folder of the data
      * folder>"), which `rename` and `remove` refuse */
     nlohmann::json list();

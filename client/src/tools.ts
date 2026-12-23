@@ -76,6 +76,8 @@ export interface ChoiceDef extends Base {
     key: string;
     options: { value: string | number; label: string }[];
     def: string | number;
+    /** a drop-down menu rather than chips */
+    dropdown?: boolean;
     extra?: (get: Getter) => Record<string, unknown>;
     read?: (params: Params) => unknown;
     write?: (value: unknown, get: Getter) => Record<string, unknown>;

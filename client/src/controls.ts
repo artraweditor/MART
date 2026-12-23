@@ -192,7 +192,41 @@ function slider(def: SliderDef, host: ControlHost): Control {
     };
 }
 
+function dropdown(def: ChoiceDef, host: ControlHost): Control {
+    const el = document.createElement("div");
+    el.className = "ctl";
+    const title = document.createElement("div");
+    title.className = "row";
+    title.innerHTML = "<label></label>";
+    title.firstElementChild!.textContent = def.label;
+    const menu = document.createElement("select");
+    menu.className = "choice-select";
+    menu.setAttribute("aria-label", def.label);
+    for (const o of def.options) {
+        const option = document.createElement("option");
+        option.value = String(o.value);
+        option.textContent = o.label;
+        menu.appendChild(option);
+    }
+    menu.addEventListener("change", () => {
+        const o = def.options[menu.selectedIndex];
+        if (o) host.set(def, o.value, 0);
+    });
+    el.append(title, menu);
+    menu.value = String(def.def);
+    return {
+        el,
+        sync(params) {
+            const v = readValue(params, def);
+            menu.value = String(
+                typeof v === "string" || typeof v === "number" ? v : def.def,
+            );
+        },
+    };
+}
+
 function choice(def: ChoiceDef, host: ControlHost): Control {
+    if (def.dropdown) return dropdown(def, host);
     const el = document.createElement("div");
     el.className = "ctl";
     const title = document.createElement("div");

@@ -49,7 +49,12 @@ const luts = async () =>
     (await (await fetch(base + "/api/luts")).json()).map((l) => l.name);
 const section = `#tools section:not([hidden])`;
 const sel = `document.querySelector("${section} .lut-select")`;
-const options = () => js(`[...${sel}.options].map(o => o.textContent)`);
+const options = () =>
+    js(
+        `[...${sel}.querySelectorAll(":scope > option")].map(o => ` +
+            `o.textContent)`,
+    );
+const SIGMOID = "Sigmoid tone mapper"; // the label of sigmoid.ctl
 const sheetButton = (text) =>
     js(
         `[...document.querySelectorAll("#sheet button")].find(x => ` +
@@ -64,10 +69,13 @@ const clickIn = (selector, text) =>
             `true; })()`,
     );
 const dir = mkdtempSync(join(tmpdir(), "mart-ui-"));
-const script = `// @ART-param: ["gain", "Gain", -1.0, 1.0, 0.5, 0.1]
+const script = `// @ART-label: "Teal and orange"
+// @ART-param: ["gain", "Gain", -1.0, 1.0, 0.5, 0.1]
+// @ART-param: ["few", "Few", ["a", "b", "c", "d"], 0]
+// @ART-param: ["many", "Many", ["p", "q", "r", "s", "t"], 1]
 void ART_main(varying float r, varying float g, varying float b,
     output varying float rout, output varying float gout,
-    output varying float bout, float gain)
+    output varying float bout, float gain, int few, int many)
 { rout = r * (1 + gain); gout = g; bout = b; }
 `;
 const file = join(dir, "Teal Orange.CTL");
@@ -82,7 +90,7 @@ try {
     await b.goto(base);
     await until("loaded", () =>
         js(
-            `document.getElementById("overlay").hidden && ` +
+            `document.getElementById("overlay")?.hidden && ` +
                 `window.__mart?.size().w > 0`,
         ),
     );
@@ -98,7 +106,7 @@ try {
             `h.querySelector("button").click(); h.scrollIntoView(); })()`,
     );
     await until("LUTs listed", () => js(`${sel}.options.length > 1`));
-    assert.deepEqual(await options(), ["None", "sigmoid.ctl"]);
+    assert.deepEqual(await options(), ["None", SIGMOID]);
     const manage =
         `[...document.querySelectorAll("${section} .clut ` +
         `.chip")].find(c => c.textContent === "Manage LUTs…")`;
@@ -115,9 +123,9 @@ try {
     assert.deepEqual(
         await js(
             `[...document.querySelectorAll("#sheet .lut-name")].map(e => ` +
-                `e.textContent)`,
+                `e.textContent).sort()`,
         ),
-        ["sigmoid.ctl"],
+        ["sigmoid.ctl", "sigmoid.ctl", "spektrafilm.ctl", "_spektrafilm_data.ctl"].sort(),
     );
     await shot("luts-1-manage.png");
     await clickIn(".action", "Import a LUT…");
@@ -237,7 +245,10 @@ try {
     await until(
         "options refreshed",
         async () =>
-            (await options()).join() === "None,sigmoid.ctl,Teal Look.CTL",
+            (await options()).join() === `None,${SIGMOID},Teal and orange` &&
+            // the label stays when a script is renamed: see that it is the new
+            (await js(`[...${sel}.options].some(o => o.value === ` +
+                `"d0:Teal Look.CTL")`)),
     );
     const pick = (text) =>
         js(
@@ -247,7 +258,7 @@ try {
                 `true ` +
                 `})); })()`,
         );
-    await pick("Teal Look.CTL");
+    await pick("Teal and orange");
     await until("applied", async () => {
         const f = (await params())["Film Simulation"];
         return (
@@ -257,7 +268,7 @@ try {
     });
     assert.equal(
         await js(`${sel}.selectedOptions[0].textContent`),
-        "Teal Look.CTL",
+        "Teal and orange",
     );
     await until("its parameter", () =>
         js(
@@ -265,6 +276,26 @@ try {
                 `=> l.textContent === "Gain")`,
         ),
     );
+    // four choices are chips, five or more a drop-down
+    const ctlOf = (label) =>
+        `[...document.querySelectorAll("${section} .clut-params .ctl")].` +
+        `find(c => c.querySelector("label")?.textContent === "${label}")`;
+    await until("choices", () => js(`${ctlOf("Many")} !== undefined`));
+    assert.equal(await js(`${ctlOf("Few")}.querySelectorAll(".chip").length`), 4);
+    const many = `${ctlOf("Many")}.querySelector("select")`;
+    assert.equal(await js(`${many}.options.length`), 5);
+    assert.equal(await js(`${many}.value`), "1");
+    await js(
+        `(() => { const s = ${many}; s.value = "3"; ` +
+            `s.dispatchEvent(new Event("change", { bubbles: true })); })()`,
+    );
+    await until("choice applied", async () =>
+        /many/.test(JSON.stringify((await params())["Film Simulation"])),
+    );
+    await sleep(1000);
+    assert.equal(await js(`${many}.value`), "3", "kept after the sync");
+    await js(`${many}.scrollIntoView({ block: "center" })`);
+    await shot("luts-3-params.png");
     // deleting the LUT in use: it is no longer in the folder, and the drop-down
     // says so
     await js(`${manage}.click()`);

@@ -315,6 +315,9 @@ export interface LutEntry {
     id: string;
     /** the path in MART's folder of LUTs, with the extension */
     name: string;
+    /** the name to show, and whether it is not to be offered (when listed) */
+    label?: string;
+    hidden?: boolean;
     /** "mine" (MART's folder) or "bundled" (comes with the app: not to be changed) */
     source: string;
     /** the file, and the `file://` URI that a profile has for it (when listed) */

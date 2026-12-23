@@ -25,6 +25,7 @@
 #include <cstdlib>
 #include <dirent.h>
 #include <fstream>
+#include <sstream>
 #include <stdexcept>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -75,6 +76,93 @@ void scan(const std::string &dir, const std::string &rel, int depth,
         }
     }
     closedir(d);
+}
+
+// ART's English text of a key (`<data>/languages/default`, lines "KEY;text"),
+// "" if it has none
+std::string translation(const std::string &dataDir, const std::string &key)
+{
+    if (dataDir.empty() || key.empty()) return "";
+    std::ifstream f(dataDir + "/languages/default");
+    std::string line;
+    while (std::getline(f, line)) {
+        while (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.size() > key.size() && line[key.size()] == ';' &&
+            line.compare(0, key.size(), key) == 0)
+            return line.substr(key.size() + 1);
+    }
+    return "";
+}
+
+// the label of a CTL script (`// @ART-label: "Name"`), read as ART does: a
+// JSON string, where "$KEY" or "$KEY;Name" is a translatable one (ART's English
+// text of KEY, else Name). "" if it has none
+std::string ctlLabel(const std::string &path, const std::string &dataDir)
+{
+    static const std::string tag = "@ART-label:";
+    std::ifstream f(path);
+    std::string line;
+    while (std::getline(f, line)) {
+        size_t s = line.find_first_not_of(" \t");
+        if (s == std::string::npos || line.compare(s, 2, "//") != 0) continue;
+        s = line.find_first_not_of(" \t", s + 2);
+        if (s == std::string::npos || line.compare(s, tag.size(), tag) != 0)
+            continue;
+        std::istringstream in(line.substr(s + tag.size()));
+        nlohmann::json j;
+        try {
+            in >> j;
+        } catch (const nlohmann::json::exception &) {
+            continue;
+        }
+        if (!j.is_string()) continue;
+        std::string name = j.get<std::string>();
+        if (!name.empty() && name[0] == '$') {
+            const auto semi = name.find(';');
+            const std::string text = translation(
+                dataDir, name.substr(1, semi == std::string::npos
+                                            ? std::string::npos
+                                            : semi - 1));
+            name = !text.empty()              ? text
+                   : semi == std::string::npos ? ""
+                                               : name.substr(semi + 1);
+        }
+        if (!name.empty()) return name;
+    }
+    return "";
+}
+
+// the entries of the files of `dir`, ordered by the name that is shown
+std::vector<nlohmann::json> entries(const std::string &dir,
+                                    const std::string &idPrefix,
+                                    const std::string &source,
+                                    const std::string &dataDir)
+{
+    std::vector<std::string> files;
+    scan(dir, "", 0, files);
+    std::vector<nlohmann::json> r;
+    for (auto &f : files) {
+        const std::string file = f.substr(f.rfind('/') + 1);  // npos + 1 == 0
+        const bool ctl = extensionOf(file) == "ctl";
+        std::string label = ctl ? ctlLabel(dir + "/" + f, dataDir) : "";
+        if (label.empty()) label = file.substr(0, file.rfind('.'));
+        r.push_back({{"id", idPrefix + f},
+                     {"name", f},
+                     {"label", label},
+                     // a script that others include, not one to choose
+                     {"hidden", ctl && file[0] == '_'},
+                     {"source", source},
+                     {"path", dir + "/" + f}});
+    }
+    // ignoring case: "sigmoid" comes before "Teal"
+    std::sort(r.begin(), r.end(),
+              [](const nlohmann::json &a, const nlohmann::json &b) {
+                  const std::string x = a["label"], y = b["label"];
+                  if (lower(x) != lower(y)) return lower(x) < lower(y);
+                  return a["name"].get<std::string>() <
+                         b["name"].get<std::string>();
+              });
+    return r;
 }
 
 bool safeRelative(const std::string &rel)
@@ -158,36 +246,18 @@ Luts::Luts(std::string dir, std::string dataDir) :
 nlohmann::json Luts::list()
 {
     nlohmann::json r = nlohmann::json::array();
-    std::vector<std::string> files;
-    scan(dir_, "", 0, files);
-    // by name, ignoring case: "sigmoid" comes before "Teal"
-    std::sort(files.begin(), files.end(),
-              [](const std::string &a, const std::string &b) {
-                  return lower(a) != lower(b) ? lower(a) < lower(b) : a < b;
-              });
-    for (auto &f : files)
-        r.push_back({{"id", "d0:" + f},
-                     {"name", f},
-                     {"source", "mine"},
-                     {"path", dir_ + "/" + f},
-                     {"uri", toUri(dir_ + "/" + f)}});
+    const auto add = [&](const std::string &dir, const std::string &prefix,
+                         const std::string &source) {
+        for (auto &e : entries(dir, prefix, source, dataDir_)) {
+            e["uri"] = toUri(e["path"].get<std::string>());
+            r.push_back(std::move(e));
+        }
+    };
+    add(dir_, "d0:", "mine");
     // the LUTs that come with the app, in the `luts` folder of the data folder
     // of the engine (`file://S/luts/...`), where ART's Film Simulation looks
     // for its own: they can be used, not changed
-    if (!dataDir_.empty()) {
-        std::vector<std::string> bundled;
-        scan(dataDir_ + "/luts", "", 0, bundled);
-        std::sort(bundled.begin(), bundled.end(),
-                  [](const std::string &a, const std::string &b) {
-                      return lower(a) != lower(b) ? lower(a) < lower(b) : a < b;
-                  });
-        for (auto &f : bundled)
-            r.push_back({{"id", "s0:" + f},
-                         {"name", f},
-                         {"source", "bundled"},
-                         {"path", dataDir_ + "/luts/" + f},
-                         {"uri", toUri(dataDir_ + "/luts/" + f)}});
-    }
+    if (!dataDir_.empty()) add(dataDir_ + "/luts", "s0:", "bundled");
     return r;
 }
 

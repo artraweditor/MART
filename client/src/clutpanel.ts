@@ -106,19 +106,22 @@ export function buildClutPanel(host: ControlHost): Control {
             select.append(o);
         };
         add("", "None");
-        for (const l of luts) if (l.source !== "bundled") add(l.id, l.name);
-        const bundled = luts.filter((l) => l.source === "bundled");
+        const match = matchLut(key, luts);
+        // (a hidden one is offered only if the profile has it)
+        const shown = luts.filter((l) => !l.hidden || l === match);
+        for (const l of shown)
+            if (l.source !== "bundled") add(l.id, l.label ?? l.name);
+        const bundled = shown.filter((l) => l.source === "bundled");
         if (bundled.length) {
             const g = el("optgroup");
             g.label = "Bundled";
             for (const l of bundled) {
-                const o = el("option", { text: l.name });
+                const o = el("option", { text: l.label ?? l.name });
                 o.value = l.id;
                 g.append(o);
             }
             select.append(g);
         }
-        const match = matchLut(key, luts);
         if (key && !match)
             add(OTHER, `${lutName(key, picked)} (not in MART's folder)`);
         select.value = match ? match.id : key ? OTHER : "";

@@ -35,6 +35,8 @@ import type { Params } from "./live.js";
 
 export const GROUP = "Film Simulation";
 const KEY = "ClutParams";
+// a parameter with this many choices or more is a drop-down
+const DROPDOWN_CHOICES = 5;
 
 export type ParamValues = Record<string, number[]>;
 
@@ -212,6 +214,7 @@ export function paramDefs(info: ClutInfo): ControlDef[] {
             label: c.label,
           })),
           def: p.default[0] ?? 0,
+          dropdown: (p.choices?.length ?? 0) >= DROPDOWN_CHOICES,
           ...a,
         };
         defs.push(d);

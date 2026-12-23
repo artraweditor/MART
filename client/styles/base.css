@@ -912,8 +912,9 @@ body.busy #sheet {
     color: var(--fg);
 }
 
-/* the LUT drop-down of the film simulation, and the rows of the LUTs */
-.lut-select {
+/* the drop-downs of the film simulation, and the rows of the LUTs */
+.lut-select,
+.choice-select {
     display: block;
     width: 100%;
     min-height: var(--tap);

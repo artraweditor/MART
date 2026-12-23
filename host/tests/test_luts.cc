@@ -184,7 +184,11 @@ int main()
             makeDirsT(data + "/ctlscripts");
             makeDirsT(data + "/luts/sub");
             std::ofstream(data + "/luts/sub/deep.clf") << "d";
-            std::ofstream(data + "/luts/sigmoid.ctl") << "s";
+            std::ofstream(data + "/luts/sigmoid.ctl")
+                << "// @ART-label: \"$CTL_SIGMOID\"\n";
+            makeDirsT(data + "/languages");
+            std::ofstream(data + "/languages/default")
+                << "CTL_SIGMOID_X;no\nCTL_SIGMOID;Sigmoid tone mapper\n";
             std::ofstream(data + "/luts/notes.txt") << "s";
             std::ofstream(data + "/ctlscripts/Zed.ctl") << "z";
             Luts b(dir, data);
@@ -192,12 +196,16 @@ int main()
             int nb = 0;
             for (auto &e : bl)
                 if (e["source"] == "bundled") ++nb;
-            // only those of luts/ (not ctlscripts/), named without it
-            CHECK(nb == 2 && bl[bl.size() - 2]["id"] == "s0:sigmoid.ctl" &&
-                  bl[bl.size() - 1]["id"] == "s0:sub/deep.clf" &&
-                  bl[bl.size() - 2]["name"] == "sigmoid.ctl" &&
-                  bl[bl.size() - 2]["path"] == data + "/luts/sigmoid.ctl" &&
-                  bl[bl.size() - 2]["uri"] == "file://S/luts/sigmoid.ctl");
+            // only those of luts/ (not ctlscripts/), named without it, and
+            // ordered by label: "deep" before "Sigmoid tone mapper"
+            CHECK(nb == 2 && bl[bl.size() - 2]["id"] == "s0:sub/deep.clf" &&
+                  bl[bl.size() - 2]["label"] == "deep");
+            const auto &sig = bl[bl.size() - 1];
+            CHECK(sig["id"] == "s0:sigmoid.ctl" &&
+                  sig["name"] == "sigmoid.ctl" &&
+                  sig["label"] == "Sigmoid tone mapper" &&
+                  sig["path"] == data + "/luts/sigmoid.ctl" &&
+                  sig["uri"] == "file://S/luts/sigmoid.ctl");
             CHECK(b.path("s0:sigmoid.ctl") == data + "/luts/sigmoid.ctl");
             CHECK(b.path("s0:../x.ctl").empty() &&
                   b.path("s0:luts/sigmoid.ctl").empty() &&
@@ -260,6 +268,23 @@ int main()
     CHECK(l.resolveInProfile("[Film Simulation]\nClutFilename=\n") ==
           "[Film Simulation]\nClutFilename=\n");
     CHECK(l.resolveInProfile("") == "");
+
+    // the label shown, and the scripts that are not offered
+    {
+        Luts n(d + "/names");
+        n.import("x.ctl", "  //@ART-label: \"Warm\" \n");
+        n.import("key.ctl", "// @ART-label: \"$NO_SUCH_KEY;Cold\"\n");
+        n.import("bad.ctl", "// @ART-label: nonsense\n");
+        n.import("_lib.ctl", "// @ART-label: \"A library\"\n");
+        n.import("_hald.png", "p");
+        n.import("sub/Film 1.5.clf", "c");
+        std::string shown;
+        for (auto &e : n.list())
+            shown += e["label"].get<std::string>() +
+                     (e["hidden"] ? "(hidden)|" : "|");
+        CHECK(shown ==
+              "_hald|A library(hidden)|bad|Cold|Film 1.5|Warm|");
+    }
 
     std::string cmd = "rm -rf " + d;
     if (std::system(cmd.c_str()) != 0)
