@@ -50,18 +50,15 @@ jobs:
       LENSFUNDB: ${{ github.workspace }}/native/src/lensfun-db
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0    # the versionCode counts the commits (native/version.sh)
 
       - name: Version of MART
         # the tag, or "nightly-" and the short hash of the commit
         run: |
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then V=$GITHUB_REF_NAME; else V=nightly-${GITHUB_SHA::7}; fi
           echo "MART_VERSION=$V" >> "$GITHUB_ENV"
-          # versionCode: Android only updates an app to a higher one. It is the code of the version
-          # times 100000, plus the run number for a nightly (so that nightlies of one version grow
-          # with every run) or 99999 for a tag (a release is newer than the nightlies before it)
-          BASE=$(MART_VERSION=$V native/version.sh code)
-          if [ "$GITHUB_REF_TYPE" = "tag" ]; then N=99999; else N=$(( GITHUB_RUN_NUMBER % 99999 )); fi
-          echo "MART_VERSION_CODE=$(( BASE * 100000 + N ))" >> "$GITHUB_ENV"
+          echo "MART_VERSION_CODE=$(native/version.sh android-code)" >> "$GITHUB_ENV"
 
       - name: Checkout ART
         uses: actions/checkout@v4

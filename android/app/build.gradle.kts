@@ -19,7 +19,7 @@ android {
         applicationId = "us.pixls.art.MART"
         minSdk = 26
         targetSdk = 36
-        versionCode = martVersion("code").toInt()
+        versionCode = martVersion("android-code").toInt()
         versionName = martVersion("")
         ndk { abiFilters += "arm64-v8a" }
     }
