@@ -269,6 +269,32 @@ int main()
           "[Film Simulation]\nClutFilename=\n");
     CHECK(l.resolveInProfile("") == "");
 
+    // what is written: absolute paths of MART's LUTs become relative ones
+    {
+        Luts p("/home/someone/.config/MART/luts", "/app/data");
+        const std::string u = "file://R/a%20b.clf";
+        CHECK(p.portable("/home/someone/.config/MART/luts/a b.clf") == u);
+        CHECK(p.portable("file:///home/someone/.config/MART/luts/a%20b.clf") == u);
+        CHECK(p.portable("file://H/.config/MART/luts/a%20b.clf") == u);
+        CHECK(p.portable("/home/someone/.config/MART/luts/ctlscripts/a.ctl") ==
+              "file://U/ctlscripts/a.ctl");
+        CHECK(p.portable("file:///app/data/luts/sigmoid.ctl") ==
+              "file://S/luts/sigmoid.ctl");
+        // relative already, or not MART's: as it is
+        for (auto &v : {"file://R/x.clf", "file://U/x.clf", "file://B/x.clf",
+                        "file://S/luts/x.ctl", "rel.clf", "/elsewhere/x.clf",
+                        "file://H/.config/ART/luts/x.clf", ""})
+            CHECK(p.portable(v) == v);
+        const std::string abs = "ClutFilename=/app/data/luts/s.ctl",
+                          rel = "ClutFilename=file://S/luts/s.ctl";
+        CHECK(p.portableInProfile("[Film Simulation]\n" + abs +
+                                  "\n\n[Snapshot_2 Film Simulation]\r\n" + abs +
+                                  "\r\n[Other]\n" + abs + "\n") ==
+              "[Film Simulation]\n" + rel +
+                  "\n\n[Snapshot_2 Film Simulation]\r\n" + rel +
+                  "\r\n[Other]\n" + abs + "\n");
+    }
+
     // the label shown, and the scripts that are not offered
     {
         Luts n(d + "/names");

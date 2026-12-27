@@ -119,6 +119,9 @@ private:
     bool underRoot(const std::string &realPath) const;  // a realpath that is a root or in one
     void refreshInfo();
     void applyOpeningDefaults();
+    // the LUT paths of the sidecar, which ART and MART do not say the same way
+    void makeSidecarPortable();  // after the engine has written it
+    void resolveSidecarLut();    // after the engine has read it
     // apply the profile file (a MART profile can hold the halation, which is
     // not a plain group); with a merge key it is one history entry
     void applyProfileFile(

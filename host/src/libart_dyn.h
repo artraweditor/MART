@@ -47,6 +47,7 @@ struct EngineOptions {
     std::string data_dir;  // inprocess: ART's data files
     std::string config_dir, cache_dir;  // inprocess: where ART keeps its options/cache (empty: default)
     std::string gpu;      // inprocess: auto|off|force (empty: from ART options)
+    std::string luts_dir;  // inprocess: MART's folder of LUTs
     int timeout_ms = -1;  // remote
     std::string library;  // explicit libART path
 };

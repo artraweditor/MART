@@ -255,6 +255,7 @@ void Session::applyOpeningDefaults()
         defaults_ = arp::parse(command({"get-params"}).value("params", ""));
         if (hasSidecar) command({"apply", file_ + ".arp"});
     }
+    if (hasSidecar) resolveSidecarLut();
     std::string lower = file_;
     for (auto &c : lower)
         c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
@@ -594,8 +595,44 @@ json Session::save()
 {
     if (file_.empty()) throw ApiError(409, "no image is open");
     json r = command({"save"});
+    makeSidecarPortable();
     dirty_ = false;
     return r;
+}
+
+// ART does not know MART's folder of LUTs, so it writes the absolute path of
+// one in the sidecar, which would not work on another machine
+void Session::makeSidecarPortable()
+{
+    const std::string path = file_ + ".arp";
+    const std::string text = slurp(path);
+    const std::string out = luts_.portableInProfile(text);
+    if (out == text) return;
+    std::ofstream f(path, std::ios::binary | std::ios::trunc);
+    f << out;
+    f.close();
+    if (!f) throw ApiError(500, "cannot write " + path);
+}
+
+// and the other way around: ART resolves a relative LUT of a sidecar against its
+// own folders, so give it the file that is meant here, if MART has it
+void Session::resolveSidecarLut()
+{
+    const json p = arp::parse(slurp(file_ + ".arp"));
+    if (!p.contains("Film Simulation")) return;
+    const std::string v = p["Film Simulation"].value("ClutFilename", "");
+    if (v.empty()) return;
+    const std::string lut =
+        luts_.fromUri(v, file_.substr(0, file_.rfind('/')));
+    struct stat st;
+    if (lut.empty() || lut == v || stat(lut.c_str(), &st) != 0) return;
+    const std::string tmp = tmpdir_ + "/patch.arp";
+    {
+        std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
+        f << "[Film Simulation]\nClutFilename=" << lut << "\n";
+        if (!f) throw ApiError(500, "cannot write " + tmp);
+    }
+    command({"apply", tmp});
 }
 
 std::string Session::fileStem() const
@@ -746,12 +783,7 @@ std::string Session::profileText(const std::vector<std::string> &ids, std::strin
     try {
         return sections::build(command({"get-params"}).value("params", ""), ids,
                                [this](const std::string &v) {
-                                   // a LUT of MART's folder is written without
-                                   // the folder, with the host R, as ART does
-                                   // for its own
-                                   const std::string uri =
-                                       luts_.toUri(luts_.fromUri(v));
-                                   return uri.empty() ? v : uri;
+                                   return luts_.portable(v);
                                });
     } catch (const std::invalid_argument &e) {
         throw ApiError(400, e.what());
@@ -766,12 +798,7 @@ json Session::saveProfile(const std::string &name,
     try {
         text = sections::build(command({"get-params"}).value("params", ""), ids,
                                [this](const std::string &v) {
-                                   // a LUT of MART's folder is written without
-                                   // the folder, with the host R, as ART does
-                                   // for its own
-                                   const std::string uri =
-                                       luts_.toUri(luts_.fromUri(v));
-                                   return uri.empty() ? v : uri;
+                                   return luts_.portable(v);
                                });
         return profiles_.save(name, text, overwrite);
     } catch (const ProfileExists &e) {

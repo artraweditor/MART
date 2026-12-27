@@ -20,13 +20,14 @@
 
 // MART's folder of LUTs: import, rename, delete; a profile that holds a LUT of
 // the folder is saved with the host R
-// (`file://R/<path in the folder>`, as ART writes its own) and applied by
+// (`file://R/<path in the folder>`, as is the sidecar) and applied by
 // resolving it in the folder.
 //   node tests/luts_e2e.mjs http://localhost:8080 LUTS_DIR PROFILES_DIR      (a
 // host started with --luts LUTS_DIR --profiles PROFILES_DIR)
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { inflateRawSync } from "node:zlib";
 
 const base = process.argv[2] ?? "http://localhost:8080";
 const lutsDir = process.argv[3],
@@ -219,10 +220,6 @@ try {
             "/my film.ctl",
         ),
     );
-    assert.ok(
-        !st.params["Film Simulation"].ClutFilename.startsWith("file://R"),
-        "the engine says where it is: an absolute path (or ~)",
-    );
     r = await post("/api/profiles/save", {
         name: "Film A",
         sections: ["film"],
@@ -384,9 +381,83 @@ try {
         "the rest of the profile was applied",
     );
     console.log("applying with the R host: ok");
+
+    // ---- the sidecar: written relative, found again when the image is opened
+    st = await edit({
+        "Film Simulation": {
+            Enabled: true,
+            ClutFilename: "d0:my film.ctl",
+            ClutParams: { gain: [0.3] },
+        },
+    });
+    const image = (await (await fetch(base + "/api/info")).json()).file;
+    assert.equal((await post("/api/save", {})).status, 200);
+    const sidecar = readFileSync(image + ".arp", "utf8");
+    assert.ok(
+        sidecar.includes("ClutFilename=file://R/my%20film.ctl\n"),
+        sidecar.match(/ClutFilename=.*/g)?.join(),
+    );
+    r = await post("/api/open", { path: image, discard: true });
+    assert.equal(r.status, 200, await r.clone().text());
+    st = await state();
+    assert.ok(
+        decoded(st.params["Film Simulation"].ClutFilename).endsWith(
+            "/my film.ctl",
+        ),
+    );
+    assert.match(st.params["Film Simulation"].ClutParams, /gain=0\.3/);
+    const reopened = await (await fetch(base + "/api/lut/params")).json();
+    assert.deepEqual(
+        reopened.params.map((p) => p.name),
+        ["gain"],
+        "the engine has the file: " + st.params["Film Simulation"].ClutFilename,
+    );
+    console.log("sidecar: ok");
+
+    // ---- the parameters embedded in an exported image -----------------------
+    mkdirSync(join(lutsDir, "ctlscripts"), { recursive: true });
+    writeFileSync(join(lutsDir, "ctlscripts", "e2e.ctl"), ctl(0.1));
+    for (const [id, uri] of [
+        ["d0:my film.ctl", "file://R/my%20film.ctl"],
+        ["d0:sub/deep (1).ctl", "file://R/sub/deep%20(1).ctl"],
+        ["d0:ctlscripts/e2e.ctl", "file://U/ctlscripts/e2e.ctl"],
+        ["s0:sigmoid.ctl", "file://S/luts/sigmoid.ctl"],
+    ]) {
+        await edit({
+            "Film Simulation": {
+                Enabled: true,
+                ClutFilename: id,
+                ClutParams: {},
+            },
+        });
+        r = await post("/api/export", { format: "jpg" });
+        assert.equal(r.status, 202, await r.clone().text());
+        const { job } = await r.json();
+        let s;
+        do {
+            await new Promise((ok) => setTimeout(ok, 200));
+            s = await (await fetch(`${base}/api/export/${job}`)).json();
+        } while (s.state !== "done" && s.state !== "error");
+        assert.equal(s.state, "done", JSON.stringify(s));
+        const jpg = Buffer.from(
+            await (await fetch(`${base}/api/export/${job}/file`)).arrayBuffer(),
+        ).toString("latin1");
+        // (deflated and in base64, as ART embeds them)
+        const arp = inflateRawSync(
+            Buffer.from(/ART:arp="([^"]*)"/.exec(jpg)[1], "base64"),
+        ).toString();
+        assert.deepEqual(arp.match(/^ClutFilename=.*/gm), [
+            "ClutFilename=" + uri,
+        ]);
+    }
+    console.log("exported image: ok");
     console.log("luts e2e: ok");
 } finally {
-    for (const l of ["my film.ctl", "sub/deep (1).ctl"])
+    for (const l of [
+        "my film.ctl",
+        "sub/deep (1).ctl",
+        "ctlscripts/e2e.ctl",
+    ])
         await post("/api/luts/delete", { id: "d0:" + l }).catch(() => {});
     for (const p of [
         "Film A",

@@ -247,6 +247,8 @@ int run(int argc, char **argv, const ReadyFn &ready)
             lutDir = std::string(home) + "/.config/MART/luts";
     }
 
+    eo.luts_dir = lutDir;
+
     Worker worker;
     std::unique_ptr<Session> session;
     try {

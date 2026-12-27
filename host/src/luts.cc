@@ -369,9 +369,52 @@ std::string Luts::toUri(const std::string &path) const
     if (dir_.empty() || path.compare(0, prefix.size(), prefix) != 0) return "";
     const std::string rel = path.substr(prefix.size());
     if (!safeRelative(rel)) return "";
-    // ART's U is its user folder, where its CTL scripts are in `ctlscripts`
+    // ART's U is its user folder, where its CTL scripts are in `ctlscripts`;
+    // R is relative to the folder of LUTs of its preferences
     return (rel.compare(0, 11, "ctlscripts/") == 0 ? "file://U/" : "file://R/") +
            encode(rel);
+}
+
+std::string Luts::portable(const std::string &v) const
+{
+    // only what says where the file is on this machine: a URI that is relative
+    // already is left as it is (R is not the same folder as U for ART)
+    const bool absolute = !v.empty() && (v[0] == '/' ||
+                                         v.compare(0, 8, "file:///") == 0 ||
+                                         v.compare(0, 16, "file://localhost") == 0 ||
+                                         v.compare(0, 9, "file://H/") == 0);
+    if (!absolute) return v;
+    const std::string uri = toUri(fromUri(v));
+    return uri.empty() ? v : uri;
+}
+
+std::string Luts::portableInProfile(const std::string &text) const
+{
+    static const std::string key = "ClutFilename=", group = "Film Simulation]";
+    std::string out;
+    bool film = false;
+    size_t i = 0;
+    while (i < text.size()) {
+        const size_t j = text.find('\n', i);
+        const size_t end = j == std::string::npos ? text.size() : j + 1;
+        std::string line = text.substr(i, end - i);
+        std::string bare = line;
+        while (!bare.empty() && (bare.back() == '\n' || bare.back() == '\r'))
+            bare.pop_back();
+        // "[Film Simulation]", or "[Snapshot_2 Film Simulation]"
+        if (!bare.empty() && bare[0] == '[')
+            film = bare == "[" + group ||
+                   (bare.compare(0, 10, "[Snapshot_") == 0 &&
+                    bare.size() > group.size() &&
+                    bare.compare(bare.size() - group.size(), group.size(),
+                                 group) == 0);
+        if (film && bare.compare(0, key.size(), key) == 0)
+            line = key + portable(bare.substr(key.size())) +
+                   line.substr(bare.size());
+        out += line;
+        i = end;
+    }
+    return out;
 }
 
 std::string Luts::fromUri(const std::string &s,
@@ -393,7 +436,10 @@ std::string Luts::fromUri(const std::string &s,
         return !dataDir_.empty() && safeRelative(path.substr(1))
                    ? dataDir_ + path
                    : "";
-    if (host == "R" || host == "U") return safeRelative(path.substr(1)) ? dir_ + path : "";
+    // R: a relative name, which ART looks up in the folder of LUTs of its
+    // preferences
+    if (host == "R" || host == "U")
+        return safeRelative(path.substr(1)) ? dir_ + path : "";
     if (host == "H") {
         const char *home = std::getenv("HOME");
         return home && safeRelative(path.substr(1)) ? std::string(home) + path

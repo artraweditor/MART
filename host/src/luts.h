@@ -19,10 +19,12 @@
  */
 
 // The LUTs and CTL scripts that Film Simulation can use: those in MART's own
-// folder, where they are imported. A LUT of the folder is written in a profile
-// as `file://R/<path in the folder>`, as ART does for its own folder (the host
-// name R means "relative"), so that a profile can be applied in ART where the
-// LUT is also installed.
+// folder, where they are imported. A LUT of the folder is written in profiles
+// and sidecars as `file://R/<path in the folder>`, as ART does for the film
+// simulation folder of its preferences (R means a relative name), except for
+// those under `ctlscripts/`, which are `file://U/...` like ART's own CTL
+// scripts. A bundled one is `file://S/luts/...`. So they can be used by ART
+// where the LUT is also installed.
 #pragma once
 #include "profiles.h"
 #include "third_party/json.hpp"
@@ -59,9 +61,9 @@ public:
     std::string path(const std::string &id) const;
 
     const std::string &dir() const { return dir_; }
-    /** `file://R/<path in the folder>` for a file of the folder (what a profile
-     * that is saved holds; `file://U/...` for one under `ctlscripts/`, as ART
-     * writes its own CTL scripts), else "" */
+    /** `file://R/<path in the folder>` for a file of the folder
+     * (`file://U/...` for one under `ctlscripts/`), `file://S/...` for one of
+     * the data folder, else "" */
     std::string toUri(const std::string &path) const;
     /** the file that a `ClutFilename` of a profile means: an absolute path, a
      * `file://` URI (no host, or R or U: relative to the folder, or S: relative to the
@@ -70,6 +72,12 @@ public:
      * folder), or a path relative to the folder. "" if it cannot be told */
     std::string fromUri(const std::string &uriOrPath,
                             const std::string &baseDir = "") const;
+    /** a `ClutFilename` as it is to be written: an absolute path (or URI) of a
+     * LUT of MART's becomes a `toUri` one; anything else is as it is */
+    std::string portable(const std::string &value) const;
+    /** `portable` for all the LUTs of the text of a profile or sidecar,
+     * snapshots included */
+    std::string portableInProfile(const std::string &text) const;
     /** the text of a profile with a LUT of the folder (`file://R/...`, or a
      * relative path) made an absolute path, for ART: its own R means its own
      * LUT folder */

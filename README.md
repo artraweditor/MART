@@ -161,9 +161,10 @@ has no sidecar, which otherwise starts from the neutral profile. White balance a
 since they belong to the picture.
 
 The LUTs of the film simulation are MART's own too, in `~/.config/MART/luts` (or `$XDG_CONFIG_HOME/MART/luts`): Hald CLUT
-images, CLF files and CTL scripts. A profile that uses one of them stores it as ART stores the LUTs of its own folder,
-`file://R/<path in the folder>`, where the host name `R` means relative. The profile can then be applied in ART if the same LUT
-is in its LUT folder, and when MART applies a profile it looks for such a LUT in its own folder. Renaming or deleting a LUT
+images, CLF files and CTL scripts. Profiles and sidecars that use one of them store it as
+`file://R/<path in the folder>`, relative to the film simulation folder of ART's preferences, or as `file://U/ctlscripts/...`, relative to ART's user folder,
+for those under `ctlscripts/` (and `file://S/luts/...` for a LUT that comes with MART). They can then be used in ART if the
+same LUT is there, and MART looks for such a LUT in its own folder. Renaming or deleting a LUT
 breaks the profiles and sidecars that name it.
 
 The retouching regions are regions of ART's Color/tone correction tool in perceptual mode, named `MART retouch <id>` and added
