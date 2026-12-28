@@ -168,14 +168,14 @@ export const DENOISE_PRESETS: Record<string, Record<string, unknown>> = {
         ColorSpace: "RGB",
         Aggressive: false,
         Gamma: 1.7,
-        Luminance: 30,
-        LuminanceDetail: 0,
+        Luminance: 60,
+        LuminanceDetail: 35,
         LuminanceDetailThreshold: 0,
         ChrominanceMethod: 1,
         ChrominanceAutoFactor: 0.7,
         SmoothingEnabled: true,
         GuidedChromaRadius: 3,
-        NLStrength: 0,
+        NLStrength: 25,
     },
 };
 
